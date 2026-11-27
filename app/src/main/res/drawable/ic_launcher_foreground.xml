@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean thermal receipt silhouette in center safe-zone -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,28 L74,28 L74,78 L69,74 L64,78 L59,74 L54,78 L49,74 L44,78 L39,74 L34,78 Z" />
+    <!-- Ledger lines -->
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M42,40 h24 v3.5 h-24 z" />
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M42,49 h18 v3.5 h-18 z" />
+    <path
+        android:fillColor="#7BA8FF"
+        android:pathData="M42,58 h14 v3.5 h-14 z" />
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M60,58 h6 v3.5 h-6 z" />
+</vector>
