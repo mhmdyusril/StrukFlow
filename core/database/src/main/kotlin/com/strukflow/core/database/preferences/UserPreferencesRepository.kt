@@ -87,8 +87,13 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     suspend fun setSupabaseConfig(url: String, anonKey: String) {
+        val cleanUrl = url.trim()
+            .removeSuffix("/")
+            .removeSuffix("/rest/v1")
+            .removeSuffix("/auth/v1")
+            .removeSuffix("/")
         context.dataStore.edit { prefs ->
-            prefs[keySupabaseUrl] = url.trim().trimEnd('/')
+            prefs[keySupabaseUrl] = cleanUrl
             prefs[keySupabaseAnonKey] = anonKey.trim()
         }
     }

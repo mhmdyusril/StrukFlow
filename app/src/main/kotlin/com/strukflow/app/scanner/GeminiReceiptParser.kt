@@ -33,9 +33,9 @@ import javax.inject.Singleton
 class GeminiReceiptParser @Inject constructor() {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
         .build()
 
     private val json = Json {
@@ -98,17 +98,18 @@ class GeminiReceiptParser @Inject constructor() {
             put("generationConfig", buildJsonObject {
                 put("responseMimeType", "application/json")
                 put("temperature", 0.1)
+                put("maxOutputTokens", 512)
             })
         }.toString()
 
         var model = cachedModelName ?: DEFAULT_MODEL
-        var result = executeGenerateContent(model, apiKey, bodyJson)
+        var result = executeGenerateContentSafe(model, apiKey, bodyJson)
 
-        if (result.code in listOf(404, 429, 503)) {
+        if (result.code in listOf(404, 429, 503, 504)) {
             Log.w(TAG, "Model $model returned HTTP ${result.code}, trying fallback Gemini models...")
             val candidates = discoverAvailableModels(apiKey).filterNot { it == model }.take(3)
             for (candidate in candidates) {
-                val attempt = executeGenerateContent(candidate, apiKey, bodyJson)
+                val attempt = executeGenerateContentSafe(candidate, apiKey, bodyJson)
                 model = candidate
                 result = attempt
                 if (attempt.isSuccessful) break
@@ -173,6 +174,14 @@ class GeminiReceiptParser @Inject constructor() {
 
     private data class HttpResult(val code: Int, val isSuccessful: Boolean, val body: String)
 
+    private fun executeGenerateContentSafe(modelName: String, apiKey: String, bodyJson: String): HttpResult =
+        try {
+            executeGenerateContent(modelName, apiKey, bodyJson)
+        } catch (e: SocketTimeoutException) {
+            Log.w(TAG, "Timeout calling $modelName", e)
+            HttpResult(504, false, "timeout")
+        }
+
     private fun executeGenerateContent(modelName: String, apiKey: String, bodyJson: String): HttpResult {
         val cleanModel = modelName.removePrefix("models/")
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$apiKey"
@@ -220,6 +229,6 @@ class GeminiReceiptParser @Inject constructor() {
 
     companion object {
         private const val TAG = "GeminiReceiptParser"
-        private const val DEFAULT_MODEL = "gemini-flash-latest"
+        private const val DEFAULT_MODEL = "gemini-flash-lite-latest"
     }
 }
