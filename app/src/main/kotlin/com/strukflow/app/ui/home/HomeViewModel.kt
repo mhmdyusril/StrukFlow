@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.strukflow.app.data.TransactionRepository
 import com.strukflow.core.database.preferences.UserPreferences
 import com.strukflow.core.database.preferences.UserPreferencesRepository
+import com.strukflow.core.model.ExpenseCategory
 import com.strukflow.core.model.Transaction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,10 +29,14 @@ data class DailyBarPoint(
 
 data class HomeUiState(
     val currentMonth: YearMonth = YearMonth.now(),
-    val transactions: List<Transaction> = emptyList(),
+    val allTransactions: List<Transaction> = emptyList(),
+    val filteredTransactions: List<Transaction> = emptyList(),
+    val searchQuery: String = "",
+    val selectedCategory: ExpenseCategory? = null,
     val totalSpent: Long = 0L,
     val monthlyBudget: Long = UserPreferences.DEFAULT_MONTHLY_BUDGET,
     val pendingSyncCount: Int = 0,
+    val isSignedIn: Boolean = false,
     val last7Days: List<DailyBarPoint> = emptyList()
 ) {
     val remainingBudget: Long get() = (monthlyBudget - totalSpent).coerceAtLeast(0L)
@@ -45,20 +50,44 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val currentMonth = MutableStateFlow(YearMonth.now())
+    private val searchQuery = MutableStateFlow("")
+    private val selectedCategory = MutableStateFlow<ExpenseCategory?>(null)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val baseData = combine(
         currentMonth,
         currentMonth.flatMapLatest { repository.observeMonthlyTransactions(it) },
         preferencesRepository.userPreferences,
         repository.observePendingSyncCount()
     ) { month, transactions, prefs, pendingCount ->
+        Quad(month, transactions, prefs, pendingCount)
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        baseData,
+        searchQuery,
+        selectedCategory
+    ) { (month, transactions, prefs, pendingCount), query, category ->
+        val trimmed = query.trim().lowercase()
+        val filtered = transactions.filter { tx ->
+            val matchesCat = category == null || tx.category == category
+            val matchesQuery = trimmed.isEmpty() ||
+                tx.merchantName.lowercase().contains(trimmed) ||
+                tx.note.orEmpty().lowercase().contains(trimmed) ||
+                tx.category.label.lowercase().contains(trimmed)
+            matchesCat && matchesQuery
+        }
+
         HomeUiState(
             currentMonth = month,
-            transactions = transactions,
+            allTransactions = transactions,
+            filteredTransactions = filtered,
+            searchQuery = query,
+            selectedCategory = category,
             totalSpent = transactions.sumOf { it.amount },
             monthlyBudget = prefs.monthlyBudget,
             pendingSyncCount = pendingCount,
+            isSignedIn = prefs.isSignedIn,
             last7Days = buildLast7Days(transactions)
         )
     }.stateIn(
@@ -66,6 +95,18 @@ class HomeViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HomeUiState()
     )
+
+    fun onSearchQueryChange(query: String) {
+        searchQuery.value = query
+    }
+
+    fun onCategoryFilterChange(category: ExpenseCategory?) {
+        selectedCategory.value = if (selectedCategory.value == category) null else category
+    }
+
+    fun triggerSyncNow() {
+        repository.triggerSyncNow()
+    }
 
     fun deleteTransaction(id: String) {
         viewModelScope.launch {
@@ -96,4 +137,6 @@ class HomeViewModel @Inject constructor(
             )
         }
     }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 }

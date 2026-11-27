@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.strukflow.app.scanner.ParseSource
 import com.strukflow.app.scanner.ParsedReceipt
 import com.strukflow.core.model.ExpenseCategory
+import com.strukflow.core.ui.component.SerratedReceiptCard
 import com.strukflow.core.ui.theme.PendingTextLight
 import com.strukflow.core.ui.theme.SyncOkLight
 import com.strukflow.core.ui.util.formatRupiah
@@ -510,84 +511,78 @@ private fun ReceiptReviewContent(
             TextButton(onClick = onCancel) { Text("Batal") }
         }
 
-        // Signature Element: Compact Receipt Slip Cross-Check Card
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column {
+        // Signature Element: Compact Thermal Receipt Cross-Check Card with Serrated Edge
+        SerratedReceiptCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Potongan Struk",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                        )
-                    }
-                    val statusText = when (parsed.source) {
-                        ParseSource.GEMINI_AI ->
-                            if (parsed.items.isNotEmpty()) "${parsed.items.size} item terbaca (AI)" else "Terbaca (AI)"
-                        ParseSource.OFFLINE_REGEX ->
-                            parsed.fallbackReason?.let { "Offline ($it)" } ?: "Dibaca offline · cek nominal"
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (parsed.source == ParseSource.GEMINI_AI) SyncOkLight else PendingTextLight
+                        text = "Potongan Struk",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
+                val statusText = when (parsed.source) {
+                    ParseSource.GEMINI_AI ->
+                        if (parsed.items.isNotEmpty()) "${parsed.items.size} item terbaca (AI)" else "Terbaca (AI)"
+                    ParseSource.OFFLINE_REGEX ->
+                        parsed.fallbackReason?.let { "Offline ($it)" } ?: "Dibaca offline · cek nominal"
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (parsed.source == ParseSource.GEMINI_AI) SyncOkLight else PendingTextLight
+                )
+            }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (parsed.items.isNotEmpty()) {
-                        parsed.items.take(6).forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = item.name,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = formatRupiah(item.price),
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (parsed.items.isNotEmpty()) {
+                    parsed.items.take(6).forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = item.name,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = formatRupiah(item.price),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    } else {
-                        Text(
-                            text = parsed.rawText.lines().filter { it.isNotBlank() }.take(5).joinToString("\n"),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
+                } else {
+                    Text(
+                        text = parsed.rawText.lines().filter { it.isNotBlank() }.take(5).joinToString("\n"),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
