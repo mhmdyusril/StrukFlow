@@ -32,6 +32,7 @@ data class RemoteTransactionDto(
     @SerialName("user_id") val userId: String,
     @SerialName("merchant_name") val merchantName: String,
     val amount: Long,
+    val type: String = "EXPENSE",
     val category: String,
     @SerialName("transaction_date") val transactionDate: Long,
     @SerialName("items_json") val itemsJson: String? = null,

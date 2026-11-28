@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">StrukFlow</string>
+    <string name="widget_description">Ringkasan pengeluaran bulan ini &amp; pintasan Scan Struk</string>
 </resources>

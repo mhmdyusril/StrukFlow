@@ -2,6 +2,11 @@ package com.strukflow.core.model
 
 import kotlinx.serialization.Serializable
 
+enum class TransactionType(val label: String) {
+    EXPENSE("Pengeluaran"),
+    INCOME("Pemasukan")
+}
+
 enum class ExpenseCategory(val label: String) {
     FOOD("Makan & Minum"),
     GROCERY("Groceries"),
@@ -36,6 +41,7 @@ data class Transaction(
     val userId: String? = null,
     val merchantName: String,
     val amount: Long,
+    val type: TransactionType = TransactionType.EXPENSE,
     val category: ExpenseCategory,
     val transactionDate: Long,
     val itemsJson: String? = null,

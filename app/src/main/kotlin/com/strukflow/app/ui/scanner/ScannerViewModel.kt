@@ -5,11 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.strukflow.app.data.TransactionRepository
 import com.strukflow.app.scanner.GeminiReceiptParser
-import com.strukflow.app.scanner.ParseSource
 import com.strukflow.app.scanner.ParsedReceipt
 import com.strukflow.app.scanner.ReceiptOcrProcessor
 import com.strukflow.core.database.preferences.UserPreferencesRepository
 import com.strukflow.core.model.ExpenseCategory
+import com.strukflow.core.model.ReceiptLineItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +34,8 @@ data class ScannerUiState(
     val merchantName: String = "",
     val amountInput: String = "",
     val category: ExpenseCategory = ExpenseCategory.OTHER,
+    val transactionDate: Long = System.currentTimeMillis(),
+    val editableItems: List<ReceiptLineItem> = emptyList(),
     val note: String = "",
     val errorMessage: String? = null,
     val isSaved: Boolean = false
@@ -82,6 +84,8 @@ class ScannerViewModel @Inject constructor(
                         merchantName = parsed.merchantName,
                         amountInput = if (parsed.amount > 0L) parsed.amount.toString() else "",
                         category = parsed.category,
+                        transactionDate = System.currentTimeMillis(),
+                        editableItems = parsed.items,
                         note = "",
                         errorMessage = null
                     )
@@ -118,6 +122,25 @@ class ScannerViewModel @Inject constructor(
         _uiState.update { it.copy(category = category) }
     }
 
+    fun onDateSelect(epochMillis: Long) {
+        _uiState.update { it.copy(transactionDate = epochMillis) }
+    }
+
+    fun removeItemAt(index: Int) {
+        _uiState.update { state ->
+            if (index !in state.editableItems.indices) state
+            else state.copy(editableItems = state.editableItems.toMutableList().apply { removeAt(index) })
+        }
+    }
+
+    fun addItem(name: String, price: Long) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty() || price <= 0L) return
+        _uiState.update { state ->
+            state.copy(editableItems = state.editableItems + ReceiptLineItem(name = cleanName, price = price))
+        }
+    }
+
     fun onNoteChange(value: String) {
         _uiState.update { it.copy(note = value) }
     }
@@ -140,13 +163,14 @@ class ScannerViewModel @Inject constructor(
         }
 
         val parsed = (current.stage as? ScannerStage.Review)?.parsed
-        val itemsJson = parsed?.items?.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
+        val itemsJson = current.editableItems.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
 
         viewModelScope.launch {
             transactionRepository.saveTransaction(
                 merchantName = merchant,
                 amount = amount,
                 category = current.category,
+                transactionDate = current.transactionDate,
                 itemsJson = itemsJson,
                 note = current.note,
                 receiptLocalPath = parsed?.receiptLocalPath

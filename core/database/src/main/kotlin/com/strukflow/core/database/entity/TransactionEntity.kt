@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import com.strukflow.core.model.ExpenseCategory
 import com.strukflow.core.model.SyncStatus
 import com.strukflow.core.model.Transaction
+import com.strukflow.core.model.TransactionType
 
 @Entity(tableName = "transactions")
 data class TransactionEntity(
@@ -18,6 +19,8 @@ data class TransactionEntity(
     val merchantName: String,
     @ColumnInfo(name = "amount")
     val amount: Long,
+    @ColumnInfo(name = "type", defaultValue = "EXPENSE")
+    val type: String = "EXPENSE",
     @ColumnInfo(name = "category")
     val category: String,
     @ColumnInfo(name = "transaction_date")
@@ -41,6 +44,7 @@ fun TransactionEntity.toDomain(): Transaction = Transaction(
     userId = userId,
     merchantName = merchantName,
     amount = amount,
+    type = runCatching { TransactionType.valueOf(type) }.getOrDefault(TransactionType.EXPENSE),
     category = runCatching { ExpenseCategory.valueOf(category) }.getOrDefault(ExpenseCategory.OTHER),
     transactionDate = transactionDate,
     itemsJson = itemsJson,
@@ -56,6 +60,7 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     userId = userId,
     merchantName = merchantName,
     amount = amount,
+    type = type.name,
     category = category.name,
     transactionDate = transactionDate,
     itemsJson = itemsJson,

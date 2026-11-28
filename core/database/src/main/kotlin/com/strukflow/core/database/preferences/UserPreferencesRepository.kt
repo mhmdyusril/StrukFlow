@@ -3,7 +3,9 @@ package com.strukflow.core.database.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -25,7 +27,11 @@ data class UserPreferences(
     val supabaseAccessToken: String = "",
     val supabaseUserId: String = "",
     val supabaseUserEmail: String = "",
-    val lastSyncedAt: Long = 0L
+    val lastSyncedAt: Long = 0L,
+    val biometricLockEnabled: Boolean = false,
+    val budgetAlertsEnabled: Boolean = true,
+    val lastAlertMonthKey: String = "",
+    val lastAlertThreshold: Int = 0
 ) {
     val isSupabaseConfigured: Boolean
         get() = supabaseUrl.isNotBlank() && supabaseAnonKey.isNotBlank()
@@ -51,6 +57,10 @@ class UserPreferencesRepository @Inject constructor(
     private val keySupabaseUserId = stringPreferencesKey("supabase_user_id")
     private val keySupabaseEmail = stringPreferencesKey("supabase_user_email")
     private val keyLastSyncedAt = longPreferencesKey("last_synced_at")
+    private val keyBiometricLock = booleanPreferencesKey("biometric_lock_enabled")
+    private val keyBudgetAlerts = booleanPreferencesKey("budget_alerts_enabled")
+    private val keyLastAlertMonth = stringPreferencesKey("last_alert_month")
+    private val keyLastAlertThreshold = intPreferencesKey("last_alert_threshold")
 
     val userPreferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         UserPreferences(
@@ -64,7 +74,11 @@ class UserPreferencesRepository @Inject constructor(
             supabaseAccessToken = prefs[keySupabaseToken].orEmpty(),
             supabaseUserId = prefs[keySupabaseUserId].orEmpty(),
             supabaseUserEmail = prefs[keySupabaseEmail].orEmpty(),
-            lastSyncedAt = prefs[keyLastSyncedAt] ?: 0L
+            lastSyncedAt = prefs[keyLastSyncedAt] ?: 0L,
+            biometricLockEnabled = prefs[keyBiometricLock] ?: false,
+            budgetAlertsEnabled = prefs[keyBudgetAlerts] ?: true,
+            lastAlertMonthKey = prefs[keyLastAlertMonth].orEmpty(),
+            lastAlertThreshold = prefs[keyLastAlertThreshold] ?: 0
         )
     }
 
@@ -117,6 +131,25 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setLastSyncedAt(epochMillis: Long) {
         context.dataStore.edit { prefs ->
             prefs[keyLastSyncedAt] = epochMillis
+        }
+    }
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[keyBiometricLock] = enabled
+        }
+    }
+
+    suspend fun setBudgetAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[keyBudgetAlerts] = enabled
+        }
+    }
+
+    suspend fun markBudgetAlertSent(monthKey: String, threshold: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[keyLastAlertMonth] = monthKey
+            prefs[keyLastAlertThreshold] = threshold
         }
     }
 }

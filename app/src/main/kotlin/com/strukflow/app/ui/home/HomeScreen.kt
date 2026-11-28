@@ -34,6 +34,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudSync
@@ -87,6 +89,7 @@ import com.strukflow.core.model.ExpenseCategory
 import com.strukflow.core.model.ReceiptLineItem
 import com.strukflow.core.model.SyncStatus
 import com.strukflow.core.model.Transaction
+import com.strukflow.core.model.TransactionType
 import com.strukflow.core.ui.component.SerratedReceiptCard
 import com.strukflow.core.ui.theme.HeroInkAccent
 import com.strukflow.core.ui.theme.HeroInkMuted
@@ -143,6 +146,14 @@ fun HomeScreen(
                 pendingSyncCount = state.pendingSyncCount,
                 isSignedIn = state.isSignedIn,
                 searchExpanded = searchExpanded,
+                onPreviousMonth = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.previousMonth()
+                },
+                onNextMonth = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.nextMonth()
+                },
                 onSyncClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     viewModel.triggerSyncNow()
@@ -293,6 +304,8 @@ private fun HomeTopBar(
     pendingSyncCount: Int,
     isSignedIn: Boolean,
     searchExpanded: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
     onSyncClick: () -> Unit,
     onToggleSearch: () -> Unit,
     onAddManualClick: () -> Unit
@@ -311,11 +324,19 @@ private fun HomeTopBar(
                 ),
                 color = MaterialTheme.colorScheme.primary
             )
-            Text(
-                text = monthLabel,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPreviousMonth, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Bulan lalu", modifier = Modifier.size(18.dp))
+                }
+                Text(
+                    text = monthLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                IconButton(onClick = onNextMonth, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Bulan depan", modifier = Modifier.size(18.dp))
+                }
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -480,6 +501,36 @@ private fun EditorialHeroCard(state: HomeUiState, darkTheme: Boolean) {
                 }
             }
 
+            if (state.totalIncome > 0L) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HeroInkSubtle)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Pemasukan", style = MaterialTheme.typography.labelSmall, color = HeroInkMuted)
+                        Text(
+                            text = "+${formatRupiah(state.totalIncome)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color(0xFF4ADE80)
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Saldo bersih", style = MaterialTheme.typography.labelSmall, color = HeroInkMuted)
+                        val prefix = if (state.netCashflow >= 0L) "+" else "-"
+                        Text(
+                            text = "$prefix${formatRupiah(kotlin.math.abs(state.netCashflow))}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (state.netCashflow >= 0L) HeroInkText else Color(0xFFFB7185)
+                        )
+                    }
+                }
+            }
+
             if (state.last7Days.isNotEmpty()) {
                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 val maxDay = (state.last7Days.maxOfOrNull { it.totalAmount } ?: 1L).coerceAtLeast(1L)
@@ -622,13 +673,14 @@ private fun TransactionRow(
         }
 
         Column(horizontalAlignment = Alignment.End) {
+            val isIncome = transaction.type == TransactionType.INCOME
             Text(
-                text = "-${formatRupiah(transaction.amount)}",
+                text = if (isIncome) "+${formatRupiah(transaction.amount)}" else "-${formatRupiah(transaction.amount)}",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (isIncome) SyncOkLight else MaterialTheme.colorScheme.onSurface
             )
             if (transaction.syncStatus == SyncStatus.SYNCED) {
                 Text(

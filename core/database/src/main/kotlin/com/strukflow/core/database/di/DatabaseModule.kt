@@ -22,7 +22,10 @@ object DatabaseModule {
             context,
             StrukFlowDatabase::class.java,
             "strukflow.db"
-        ).fallbackToDestructiveMigration().build()
+        )
+            .addMigrations(StrukFlowDatabase.MIGRATION_1_2)
+            .fallbackToDestructiveMigration()
+            .build()
 
     @Provides
     fun provideTransactionDao(db: StrukFlowDatabase): TransactionDao = db.transactionDao()

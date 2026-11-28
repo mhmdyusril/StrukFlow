@@ -40,12 +40,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,6 +61,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +92,7 @@ import com.strukflow.core.model.ExpenseCategory
 import com.strukflow.core.ui.component.SerratedReceiptCard
 import com.strukflow.core.ui.theme.PendingTextLight
 import com.strukflow.core.ui.theme.SyncOkLight
+import com.strukflow.core.ui.util.formatFullDate
 import com.strukflow.core.ui.util.formatRupiah
 import java.io.File
 
@@ -140,6 +147,9 @@ fun ScannerScreen(
                 onMerchantChange = viewModel::onMerchantChange,
                 onAmountChange = viewModel::onAmountChange,
                 onCategorySelect = viewModel::onCategorySelect,
+                onDateSelect = viewModel::onDateSelect,
+                onRemoveItem = viewModel::removeItemAt,
+                onAddItem = viewModel::addItem,
                 onNoteChange = viewModel::onNoteChange,
                 onSave = viewModel::saveReviewedReceipt
             )
@@ -478,7 +488,7 @@ private fun captureReceiptPhoto(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ReceiptReviewContent(
     parsed: ParsedReceipt,
@@ -488,9 +498,15 @@ private fun ReceiptReviewContent(
     onMerchantChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
     onCategorySelect: (ExpenseCategory) -> Unit,
+    onDateSelect: (Long) -> Unit,
+    onRemoveItem: (Int) -> Unit,
+    onAddItem: (String, Long) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showAddItemDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -511,7 +527,7 @@ private fun ReceiptReviewContent(
             TextButton(onClick = onCancel) { Text("Batal") }
         }
 
-        // Signature Element: Compact Thermal Receipt Cross-Check Card with Serrated Edge
+        // Signature Element: Compact Thermal Receipt Cross-Check Card with Editable Items
         SerratedReceiptCard {
             Row(
                 modifier = Modifier
@@ -538,7 +554,7 @@ private fun ReceiptReviewContent(
                 }
                 val statusText = when (parsed.source) {
                     ParseSource.GEMINI_AI ->
-                        if (parsed.items.isNotEmpty()) "${parsed.items.size} item terbaca (AI)" else "Terbaca (AI)"
+                        if (state.editableItems.isNotEmpty()) "${state.editableItems.size} item terbaca (AI)" else "Terbaca (AI)"
                     ParseSource.OFFLINE_REGEX ->
                         parsed.fallbackReason?.let { "Offline ($it)" } ?: "Dibaca offline · cek nominal"
                 }
@@ -553,19 +569,20 @@ private fun ReceiptReviewContent(
 
             Column(
                 modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (parsed.items.isNotEmpty()) {
-                    parsed.items.take(6).forEach { item ->
+                if (state.editableItems.isNotEmpty()) {
+                    state.editableItems.forEachIndexed { idx, item ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = item.name,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
@@ -574,15 +591,32 @@ private fun ReceiptReviewContent(
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            IconButton(
+                                onClick = { onRemoveItem(idx) },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Hapus item",
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 } else {
                     Text(
-                        text = parsed.rawText.lines().filter { it.isNotBlank() }.take(5).joinToString("\n"),
+                        text = parsed.rawText.lines().filter { it.isNotBlank() }.take(4).joinToString("\n"),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                TextButton(
+                    onClick = { showAddItemDialog = true },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("+ Tambah Item", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -607,6 +641,40 @@ private fun ReceiptReviewContent(
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         )
+
+        // Date Picker Row
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showDatePicker = true }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = "Tanggal Struk",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = formatFullDate(state.transactionDate),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.CalendarToday,
+                    contentDescription = "Pilih tanggal",
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -655,5 +723,66 @@ private fun ReceiptReviewContent(
         ) {
             Text("Simpan Transaksi")
         }
+    }
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.transactionDate)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let(onDateSelect)
+                        showDatePicker = false
+                    }
+                ) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    if (showAddItemDialog) {
+        var itemName by remember { mutableStateOf("") }
+        var itemPrice by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddItemDialog = false },
+            title = { Text("Tambah Item Struk") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = itemName,
+                        onValueChange = { itemName = it },
+                        label = { Text("Nama item") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = itemPrice,
+                        onValueChange = { itemPrice = it.filter(Char::isDigit).take(10) },
+                        label = { Text("Harga (Rp)") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val price = itemPrice.toLongOrNull() ?: 0L
+                        if (itemName.isNotBlank() && price > 0L) {
+                            onAddItem(itemName, price)
+                            showAddItemDialog = false
+                        }
+                    }
+                ) { Text("Tambah") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddItemDialog = false }) { Text("Batal") }
+            }
+        )
     }
 }

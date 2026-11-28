@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,11 +55,21 @@ data class AddEditRoute(val transactionId: String? = null)
 data object ScannerRoute
 
 @Composable
-fun StrukFlowNavRoot() {
+fun StrukFlowNavRoot(
+    openScannerOnStart: Boolean = false,
+    onScannerDeepLinkConsumed: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+
+    LaunchedEffect(openScannerOnStart) {
+        if (openScannerOnStart) {
+            navController.navigate(ScannerRoute) { launchSingleTop = true }
+            onScannerDeepLinkConsumed()
+        }
+    }
 
     val isTopLevel = currentDestination?.hasRoute<HomeRoute>() == true ||
         currentDestination?.hasRoute<AnalyticsRoute>() == true ||

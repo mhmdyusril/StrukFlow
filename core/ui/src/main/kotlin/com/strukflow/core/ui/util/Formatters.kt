@@ -22,6 +22,7 @@ import java.util.Locale
 private val IndonesiaLocale = Locale("id", "ID")
 private val TimeFormatter = DateTimeFormatter.ofPattern("HH:mm", IndonesiaLocale)
 private val ShortDateFormatter = DateTimeFormatter.ofPattern("d MMM", IndonesiaLocale)
+private val FullDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", IndonesiaLocale)
 private val MonthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", IndonesiaLocale)
 
 fun formatRupiah(amount: Long): String {
@@ -31,6 +32,9 @@ fun formatRupiah(amount: Long): String {
 
 fun formatTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
     Instant.ofEpochMilli(epochMillis).atZone(zoneId).format(TimeFormatter)
+
+fun formatFullDate(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+    Instant.ofEpochMilli(epochMillis).atZone(zoneId).format(FullDateFormatter)
 
 fun formatDateGroupLabel(
     epochMillis: Long,

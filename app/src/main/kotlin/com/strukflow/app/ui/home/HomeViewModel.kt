@@ -7,6 +7,7 @@ import com.strukflow.core.database.preferences.UserPreferences
 import com.strukflow.core.database.preferences.UserPreferencesRepository
 import com.strukflow.core.model.ExpenseCategory
 import com.strukflow.core.model.Transaction
+import com.strukflow.core.model.TransactionType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -34,12 +36,14 @@ data class HomeUiState(
     val searchQuery: String = "",
     val selectedCategory: ExpenseCategory? = null,
     val totalSpent: Long = 0L,
+    val totalIncome: Long = 0L,
     val monthlyBudget: Long = UserPreferences.DEFAULT_MONTHLY_BUDGET,
     val pendingSyncCount: Int = 0,
     val isSignedIn: Boolean = false,
     val last7Days: List<DailyBarPoint> = emptyList()
 ) {
     val remainingBudget: Long get() = (monthlyBudget - totalSpent).coerceAtLeast(0L)
+    val netCashflow: Long get() = totalIncome - totalSpent
     val budgetProgress: Float get() = if (monthlyBudget > 0) (totalSpent.toFloat() / monthlyBudget).coerceIn(0f, 1f) else 0f
 }
 
@@ -78,23 +82,36 @@ class HomeViewModel @Inject constructor(
             matchesCat && matchesQuery
         }
 
+        val expenseTransactions = transactions.filter { it.type == TransactionType.EXPENSE }
+        val totalExpense = expenseTransactions.sumOf { it.amount }
+        val totalIncome = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+
         HomeUiState(
             currentMonth = month,
             allTransactions = transactions,
             filteredTransactions = filtered,
             searchQuery = query,
             selectedCategory = category,
-            totalSpent = transactions.sumOf { it.amount },
+            totalSpent = totalExpense,
+            totalIncome = totalIncome,
             monthlyBudget = prefs.monthlyBudget,
             pendingSyncCount = pendingCount,
             isSignedIn = prefs.isSignedIn,
-            last7Days = buildLast7Days(transactions)
+            last7Days = buildLast7Days(expenseTransactions)
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HomeUiState()
     )
+
+    fun previousMonth() {
+        currentMonth.update { it.minusMonths(1) }
+    }
+
+    fun nextMonth() {
+        currentMonth.update { it.plusMonths(1) }
+    }
 
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query

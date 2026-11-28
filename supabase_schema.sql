@@ -5,6 +5,7 @@ create table if not exists public.transactions (
     user_id uuid not null references auth.users(id) on delete cascade,
     merchant_name text not null,
     amount bigint not null,
+    type text not null default 'EXPENSE',
     category text not null,
     transaction_date bigint not null,
     items_json text,

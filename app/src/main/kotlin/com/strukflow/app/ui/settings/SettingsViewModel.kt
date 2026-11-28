@@ -29,6 +29,8 @@ data class SettingsUiState(
     val isSignedIn: Boolean = false,
     val userEmail: String = "",
     val lastSyncedAt: Long = 0L,
+    val biometricLockEnabled: Boolean = false,
+    val budgetAlertsEnabled: Boolean = true,
     val pendingSyncCount: Int = 0,
     val isAuthLoading: Boolean = false,
     val statusMessage: String? = null
@@ -62,6 +64,8 @@ class SettingsViewModel @Inject constructor(
             isSignedIn = prefs.isSignedIn,
             userEmail = prefs.supabaseUserEmail,
             lastSyncedAt = prefs.lastSyncedAt,
+            biometricLockEnabled = prefs.biometricLockEnabled,
+            budgetAlertsEnabled = prefs.budgetAlertsEnabled,
             pendingSyncCount = pendingCount,
             isAuthLoading = loading,
             statusMessage = message
@@ -82,6 +86,14 @@ class SettingsViewModel @Inject constructor(
 
     fun updateGeminiApiKey(apiKey: String) {
         viewModelScope.launch { preferencesRepository.setGeminiApiKey(apiKey) }
+    }
+
+    fun updateBiometricLock(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setBiometricLockEnabled(enabled) }
+    }
+
+    fun updateBudgetAlerts(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setBudgetAlertsEnabled(enabled) }
     }
 
     fun updateSupabaseConfig(url: String, anonKey: String) {
