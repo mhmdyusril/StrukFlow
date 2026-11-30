@@ -25,6 +25,7 @@ data class UserPreferences(
     val supabaseUrl: String = "",
     val supabaseAnonKey: String = "",
     val supabaseAccessToken: String = "",
+    val supabaseRefreshToken: String = "",
     val supabaseUserId: String = "",
     val supabaseUserEmail: String = "",
     val lastSyncedAt: Long = 0L,
@@ -54,6 +55,7 @@ class UserPreferencesRepository @Inject constructor(
     private val keySupabaseUrl = stringPreferencesKey("supabase_url")
     private val keySupabaseAnonKey = stringPreferencesKey("supabase_anon_key")
     private val keySupabaseToken = stringPreferencesKey("supabase_access_token")
+    private val keySupabaseRefreshToken = stringPreferencesKey("supabase_refresh_token")
     private val keySupabaseUserId = stringPreferencesKey("supabase_user_id")
     private val keySupabaseEmail = stringPreferencesKey("supabase_user_email")
     private val keyLastSyncedAt = longPreferencesKey("last_synced_at")
@@ -72,6 +74,7 @@ class UserPreferencesRepository @Inject constructor(
             supabaseUrl = prefs[keySupabaseUrl].orEmpty(),
             supabaseAnonKey = prefs[keySupabaseAnonKey].orEmpty(),
             supabaseAccessToken = prefs[keySupabaseToken].orEmpty(),
+            supabaseRefreshToken = prefs[keySupabaseRefreshToken].orEmpty(),
             supabaseUserId = prefs[keySupabaseUserId].orEmpty(),
             supabaseUserEmail = prefs[keySupabaseEmail].orEmpty(),
             lastSyncedAt = prefs[keyLastSyncedAt] ?: 0L,
@@ -112,9 +115,15 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun saveSupabaseSession(accessToken: String, userId: String, email: String) {
+    suspend fun saveSupabaseSession(
+        accessToken: String,
+        refreshToken: String,
+        userId: String,
+        email: String
+    ) {
         context.dataStore.edit { prefs ->
             prefs[keySupabaseToken] = accessToken
+            prefs[keySupabaseRefreshToken] = refreshToken
             prefs[keySupabaseUserId] = userId
             prefs[keySupabaseEmail] = email
         }
@@ -123,6 +132,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun clearSupabaseSession() {
         context.dataStore.edit { prefs ->
             prefs.remove(keySupabaseToken)
+            prefs.remove(keySupabaseRefreshToken)
             prefs.remove(keySupabaseUserId)
             prefs.remove(keySupabaseEmail)
         }

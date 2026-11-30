@@ -22,9 +22,12 @@ import javax.inject.Singleton
 
 data class SupabaseSession(
     val accessToken: String,
+    val refreshToken: String,
     val userId: String,
     val email: String
 )
+
+class SupabaseUnauthorizedException(message: String) : IllegalStateException(message)
 
 @Serializable
 data class RemoteTransactionDto(
@@ -122,6 +125,32 @@ class SupabaseSyncClient @Inject constructor() {
         }
     }
 
+    suspend fun refreshSession(
+        baseUrl: String,
+        anonKey: String,
+        refreshToken: String,
+        fallbackEmail: String
+    ): SupabaseSession = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("refresh_token", refreshToken)
+        }.toString()
+
+        val req = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/auth/v1/token?grant_type=refresh_token")
+            .header("apikey", anonKey)
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody(jsonMedia))
+            .build()
+
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                throw SupabaseUnauthorizedException("Refresh token gagal (HTTP ${resp.code})")
+            }
+            parseAuthSession(text, fallbackEmail)
+        }
+    }
+
     suspend fun upsertTransactions(
         baseUrl: String,
         anonKey: String,
@@ -141,6 +170,7 @@ class SupabaseSyncClient @Inject constructor() {
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
                 val errBody = resp.body?.string().orEmpty().take(80)
+                if (resp.code == 401) throw SupabaseUnauthorizedException("Upload sync 401: $errBody")
                 error("Upload sync gagal (HTTP ${resp.code}): $errBody")
             }
         }
@@ -162,6 +192,7 @@ class SupabaseSyncClient @Inject constructor() {
         client.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
+                if (resp.code == 401) throw SupabaseUnauthorizedException("Fetch sync 401")
                 error("Fetch sync gagal (HTTP ${resp.code})")
             }
             json.decodeFromString<List<RemoteTransactionDto>>(text)
@@ -172,10 +203,11 @@ class SupabaseSyncClient @Inject constructor() {
         val obj = json.parseToJsonElement(body).jsonObject
         val token = obj["access_token"]?.jsonPrimitive?.contentOrNull
             ?: error("Konfirmasi email diperlukan di inbox sebelum login.")
+        val refresh = obj["refresh_token"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val userObj = obj["user"]?.jsonObject ?: error("Data user tidak ditemukan.")
         val userId = userObj["id"]?.jsonPrimitive?.contentOrNull ?: error("User ID kosong.")
         val email = userObj["email"]?.jsonPrimitive?.contentOrNull ?: fallbackEmail
-        return SupabaseSession(accessToken = token, userId = userId, email = email)
+        return SupabaseSession(accessToken = token, refreshToken = refresh, userId = userId, email = email)
     }
 
     private fun extractAuthError(body: String): String? = runCatching {

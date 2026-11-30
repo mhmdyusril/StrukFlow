@@ -122,7 +122,12 @@ class SettingsViewModel @Inject constructor(
                     supabaseClient.signIn(prefs.supabaseUrl, prefs.supabaseAnonKey, email, password)
                 }
             }.onSuccess { session ->
-                preferencesRepository.saveSupabaseSession(session.accessToken, session.userId, session.email)
+                preferencesRepository.saveSupabaseSession(
+                    accessToken = session.accessToken,
+                    refreshToken = session.refreshToken,
+                    userId = session.userId,
+                    email = session.email
+                )
                 transactionRepository.triggerSyncNow()
                 statusMessage.value = "Masuk sebagai ${session.email}. Sinkronisasi dimulai."
             }.onFailure { err ->
