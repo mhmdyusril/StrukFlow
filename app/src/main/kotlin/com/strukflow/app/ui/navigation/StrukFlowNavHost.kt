@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -34,6 +35,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.strukflow.app.ui.addedit.AddEditTransactionScreen
 import com.strukflow.app.ui.analytics.AnalyticsScreen
+import com.strukflow.app.ui.chat.AiChatScreen
 import com.strukflow.app.ui.home.HomeScreen
 import com.strukflow.app.ui.scanner.ScannerScreen
 import com.strukflow.app.ui.settings.SettingsScreen
@@ -44,6 +46,9 @@ data object HomeRoute
 
 @Serializable
 data object AnalyticsRoute
+
+@Serializable
+data object ChatRoute
 
 @Serializable
 data object SettingsRoute
@@ -73,6 +78,7 @@ fun StrukFlowNavRoot(
 
     val isTopLevel = currentDestination?.hasRoute<HomeRoute>() == true ||
         currentDestination?.hasRoute<AnalyticsRoute>() == true ||
+        currentDestination?.hasRoute<ChatRoute>() == true ||
         currentDestination?.hasRoute<SettingsRoute>() == true
     val isHome = currentDestination?.hasRoute<HomeRoute>() == true
 
@@ -119,6 +125,18 @@ fun StrukFlowNavRoot(
                         label = { Text("Laporan") }
                     )
                     NavigationBarItem(
+                        selected = currentDestination?.hasRoute<ChatRoute>() == true,
+                        onClick = {
+                            navController.navigate(ChatRoute) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(Icons.Outlined.Forum, contentDescription = null) },
+                        label = { Text("Asisten") }
+                    )
+                    NavigationBarItem(
                         selected = currentDestination?.hasRoute<SettingsRoute>() == true,
                         onClick = {
                             navController.navigate(SettingsRoute) {
@@ -148,6 +166,9 @@ fun StrukFlowNavRoot(
             }
             composable<AnalyticsRoute> {
                 AnalyticsScreen()
+            }
+            composable<ChatRoute> {
+                AiChatScreen()
             }
             composable<SettingsRoute> {
                 SettingsScreen()
