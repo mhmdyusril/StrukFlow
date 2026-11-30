@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.strukflow.core.database.BuildConfig
 import com.strukflow.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -21,9 +22,9 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 data class UserPreferences(
     val monthlyBudget: Long = DEFAULT_MONTHLY_BUDGET,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val geminiApiKey: String = "",
-    val supabaseUrl: String = "",
-    val supabaseAnonKey: String = "",
+    val geminiApiKey: String = BuildConfig.DEFAULT_GEMINI_API_KEY,
+    val supabaseUrl: String = BuildConfig.DEFAULT_SUPABASE_URL,
+    val supabaseAnonKey: String = BuildConfig.DEFAULT_SUPABASE_ANON_KEY,
     val supabaseAccessToken: String = "",
     val supabaseRefreshToken: String = "",
     val supabaseUserId: String = "",
@@ -70,9 +71,9 @@ class UserPreferencesRepository @Inject constructor(
             themeMode = prefs[keyTheme]?.let {
                 runCatching { ThemeMode.valueOf(it) }.getOrNull()
             } ?: ThemeMode.SYSTEM,
-            geminiApiKey = prefs[keyGeminiApiKey].orEmpty(),
-            supabaseUrl = prefs[keySupabaseUrl].orEmpty(),
-            supabaseAnonKey = prefs[keySupabaseAnonKey].orEmpty(),
+            geminiApiKey = prefs[keyGeminiApiKey]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_GEMINI_API_KEY,
+            supabaseUrl = prefs[keySupabaseUrl]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_SUPABASE_URL,
+            supabaseAnonKey = prefs[keySupabaseAnonKey]?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_SUPABASE_ANON_KEY,
             supabaseAccessToken = prefs[keySupabaseToken].orEmpty(),
             supabaseRefreshToken = prefs[keySupabaseRefreshToken].orEmpty(),
             supabaseUserId = prefs[keySupabaseUserId].orEmpty(),

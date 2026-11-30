@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -5,12 +7,29 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun propOrEmpty(key: String): String =
+    localProps.getProperty(key, "").trim().replace("\"", "\\\"")
+
 android {
     namespace = "com.strukflow.core.database"
     compileSdk = 34
 
     defaultConfig {
         minSdk = 26
+        buildConfigField("String", "DEFAULT_SUPABASE_URL", "\"${propOrEmpty("SUPABASE_URL")}\"")
+        buildConfigField("String", "DEFAULT_SUPABASE_ANON_KEY", "\"${propOrEmpty("SUPABASE_ANON_KEY")}\"")
+        buildConfigField("String", "DEFAULT_GEMINI_API_KEY", "\"${propOrEmpty("GEMINI_API_KEY")}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
