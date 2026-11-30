@@ -1,6 +1,7 @@
 package com.strukflow.app
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +35,8 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.strukflow.app.ui.navigation.StrukFlowNavRoot
+import com.strukflow.app.update.AppUpdateChecker
+import com.strukflow.app.update.AvailableUpdate
 import com.strukflow.core.database.preferences.UserPreferences
 import com.strukflow.core.database.preferences.UserPreferencesRepository
 import com.strukflow.core.ui.theme.StrukFlowTheme
@@ -44,9 +49,13 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var preferencesRepository: UserPreferencesRepository
 
+    @Inject
+    lateinit var appUpdateChecker: AppUpdateChecker
+
     private var openScannerRequested by mutableStateOf(false)
     private var isUnlocked by mutableStateOf(false)
     private var biometricError by mutableStateOf<String?>(null)
+    private var availableUpdate by mutableStateOf<AvailableUpdate?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +71,10 @@ class MainActivity : FragmentActivity() {
                 if (needsLock) {
                     launchBiometricPrompt()
                 }
+            }
+
+            LaunchedEffect(Unit) {
+                availableUpdate = appUpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
             }
 
             StrukFlowTheme(themeMode = prefs.themeMode) {
@@ -105,6 +118,25 @@ class MainActivity : FragmentActivity() {
                         openScannerOnStart = openScannerRequested,
                         onScannerDeepLinkConsumed = { openScannerRequested = false }
                     )
+
+                    availableUpdate?.let { update ->
+                        AlertDialog(
+                            onDismissRequest = { availableUpdate = null },
+                            title = { Text("StrukFlow v${update.versionName} Tersedia") },
+                            text = { Text(update.releaseNotes) },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        availableUpdate = null
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+                                    }
+                                ) { Text("Unduh Update") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { availableUpdate = null }) { Text("Nanti") }
+                            }
+                        )
+                    }
                 }
             }
         }

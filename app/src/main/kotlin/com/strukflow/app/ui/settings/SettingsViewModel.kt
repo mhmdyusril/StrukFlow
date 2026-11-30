@@ -3,9 +3,12 @@ package com.strukflow.app.ui.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.strukflow.app.BuildConfig
 import com.strukflow.app.data.TransactionRepository
 import com.strukflow.app.export.CsvExporter
 import com.strukflow.app.sync.SupabaseSyncClient
+import com.strukflow.app.update.AppUpdateChecker
+import com.strukflow.app.update.AvailableUpdate
 import com.strukflow.core.database.preferences.UserPreferences
 import com.strukflow.core.database.preferences.UserPreferencesRepository
 import com.strukflow.core.model.ThemeMode
@@ -33,7 +36,9 @@ data class SettingsUiState(
     val budgetAlertsEnabled: Boolean = true,
     val pendingSyncCount: Int = 0,
     val isAuthLoading: Boolean = false,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val availableUpdate: AvailableUpdate? = null,
+    val currentVersion: String = BuildConfig.VERSION_NAME
 ) {
     val hasGeminiKey: Boolean get() = geminiApiKey.isNotBlank()
 }
@@ -42,18 +47,21 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val transactionRepository: TransactionRepository,
-    private val supabaseClient: SupabaseSyncClient
+    private val supabaseClient: SupabaseSyncClient,
+    private val updateChecker: AppUpdateChecker
 ) : ViewModel() {
 
     private val isAuthLoading = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
+    private val availableUpdate = MutableStateFlow<AvailableUpdate?>(null)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.userPreferences,
         transactionRepository.observePendingSyncCount(),
         isAuthLoading,
-        statusMessage
-    ) { prefs, pendingCount, loading, message ->
+        statusMessage,
+        availableUpdate
+    ) { prefs, pendingCount, loading, message, update ->
         SettingsUiState(
             monthlyBudget = prefs.monthlyBudget,
             themeMode = prefs.themeMode,
@@ -68,13 +76,31 @@ class SettingsViewModel @Inject constructor(
             budgetAlertsEnabled = prefs.budgetAlertsEnabled,
             pendingSyncCount = pendingCount,
             isAuthLoading = loading,
-            statusMessage = message
+            statusMessage = message,
+            availableUpdate = update
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState()
     )
+
+    fun checkForUpdates() {
+        viewModelScope.launch {
+            statusMessage.value = "Memeriksa pembaruan..."
+            val update = updateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
+            if (update != null) {
+                availableUpdate.value = update
+                statusMessage.value = null
+            } else {
+                statusMessage.value = "StrukFlow v${BuildConfig.VERSION_NAME} sudah versi terbaru."
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        availableUpdate.value = null
+    }
 
     fun updateBudget(amount: Long) {
         viewModelScope.launch { preferencesRepository.setMonthlyBudget(amount) }

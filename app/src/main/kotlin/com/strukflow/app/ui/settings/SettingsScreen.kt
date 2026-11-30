@@ -1,6 +1,8 @@
 package com.strukflow.app.ui.settings
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -318,6 +320,14 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                    SettingsRowTile(
+                        title = "Periksa pembaruan aplikasi",
+                        subtitle = "Versi terpasang: v${state.currentVersion}",
+                        onClick = viewModel::checkForUpdates
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -344,12 +354,31 @@ fun SettingsScreen(
 
         item {
             Text(
-                text = "StrukFlow v1.0.0 · Offline-First + AI Scanner + Cloud Sync",
+                text = "StrukFlow v${state.currentVersion} · Offline-First + AI Scanner + Cloud Sync",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp)
             )
         }
+    }
+
+    state.availableUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissUpdateDialog,
+            title = { Text("Pembaruan v${update.versionName} Tersedia") },
+            text = { Text(update.releaseNotes) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.dismissUpdateDialog()
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+                    }
+                ) { Text("Unduh Update") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissUpdateDialog) { Text("Nanti") }
+            }
+        )
     }
 
     if (showBudgetDialog) {
