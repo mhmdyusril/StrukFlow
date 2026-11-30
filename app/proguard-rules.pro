@@ -20,8 +20,10 @@
 # Keep Type-Safe Compose Navigation routes
 -keep class com.strukflow.app.ui.navigation.** { *; }
 
-# Keep WorkManager HiltWorker constructors
+# Keep WorkManager HiltWorker constructors & Glance AppWidgetReceiver
 -keep class * extends androidx.work.CoroutineWorker { *; }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+-keep class com.strukflow.app.widget.** { *; }
 
 # OkHttp optional dependencies
 -dontwarn okhttp3.**
